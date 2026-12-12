@@ -1,6 +1,16 @@
 # JDB 0.1.0
 
-[Download the standalone source, tests, and examples](jdb-0.1.0.zip). Unpack the ZIP first and run the commands below from that folder.
+## Install from GitHub
+
+From a Ject 1.0 application directory:
+
+```sh
+ject add jdb --git https://github.com/riffifi/jdb --branch main
+ject native trust jdb
+ject install --locked
+```
+
+Review the native Rust source before trusting it. A Rust toolchain is also required.
 
 A synchronous SQLite and PostgreSQL library for [Ject 1.0](https://github.com/riffifi/ject), with a shared Ject API and typed SQL parameters. SQLite is embedded. PostgreSQL uses a real server connection and verifies the server certificate and hostname by default. No shell, SQL string substitution, or database CLI is used.
 
