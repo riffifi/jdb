@@ -1,0 +1,3 @@
+.ject/
+native/target/
+*.sqlite3
