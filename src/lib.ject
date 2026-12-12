@@ -1,0 +1,44 @@
+import "@native/jdb" as native
+
+export fn sqlite(path = ":memory:")
+    return native.sqlite(path)
+end
+
+export fn postgres(connection_string, plaintext_local = false)
+    return native.postgres(connection_string, plaintext_local)
+end
+
+export fn close(connection)
+    return native.close(connection)
+end
+
+export fn execute(connection, sql, parameters = [])
+    return native.execute(connection, sql, parameters)
+end
+
+# Ordered column names and ordered row arrays, including duplicate column names.
+export fn query(connection, sql, parameters = [])
+    return native.query(connection, sql, parameters)
+end
+
+# One transaction; nest with SQL savepoints instead of calling this recursively.
+export fn transaction(connection, work)
+    execute(connection, "BEGIN")
+    try
+        let result = work(connection)
+        execute(connection, "COMMIT")
+        return result
+    catch err
+        try
+            execute(connection, "ROLLBACK")
+        catch cleanup_err
+            throw "transaction failed: " + err + "; rollback failed: " + cleanup_err
+        end
+        throw err
+    end
+end
+
+# SQLite BLOB / PostgreSQL BYTEA. Validation happens when binding.
+export fn blob(bytes)
+    return {"bytes": bytes}
+end
