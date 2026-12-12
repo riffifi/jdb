@@ -1,0 +1,53 @@
+import "../src/lib" as db
+import "system" as system
+
+let dsn = system.env("JDB_TEST_POSTGRES")
+if dsn == nil or dsn == "" then
+    print "SKIP PostgreSQL integration test: set JDB_TEST_POSTGRES"
+else
+    let conn = db.postgres(dsn, system.env("JDB_TEST_POSTGRES_PLAINTEXT") == "1")
+    db.execute(conn, "CREATE TEMP TABLE items (id bigint PRIMARY KEY, label text, data bytea, ok bool, score double precision, doc jsonb, note text)")
+    let label = "not SQL'); DROP TABLE items; --"
+    let bytes = db.blob([0, 1, 200, 255])
+    let doc = {"count": 7, "tags": ["test"]}
+    let count = db.execute(conn, "INSERT INTO items VALUES (\$1,\$2,\$3,\$4,\$5,\$6,\$7)", [9007199254740993, label, bytes, true, 2.5, doc, nil])
+    assert(count == 1, "affected row count")
+    let result = db.query(conn, "SELECT * FROM items WHERE label = \$1", [label])
+    assert(result["columns"] == ["id", "label", "data", "ok", "score", "doc", "note"], "PostgreSQL columns")
+    assert(result["rows"] == [[9007199254740993, label, bytes, true, 2.5, doc, nil]], "PostgreSQL typed values round trip")
+    fn insert_then_fail(conn)
+        db.execute(conn, "INSERT INTO items (id) VALUES (\$1)", [2])
+        db.execute(conn, "INSERT INTO items (id) VALUES (\$1)", [2])
+    end
+    let rolled_back = false
+    try
+        db.transaction(conn, insert_then_fail)
+    catch _
+        rolled_back = true
+    end
+    assert(rolled_back, "PostgreSQL uniqueness failure rolls back")
+    assert(db.query(conn, "SELECT COUNT(*) FROM items")["rows"] == [[1]], "connection usable after rollback")
+    let rejected = 0
+    try
+        db.query(conn, "SELECT \$1::smallint", [32768])
+    catch _
+        rejected = rejected + 1
+    end
+    try
+        db.query(conn, "SELECT 1; SELECT 2")
+    catch _
+        rejected = rejected + 1
+    end
+    try
+        db.postgres("host=198.51.100.1 user=agent", true)
+    catch _
+        rejected = rejected + 1
+    end
+    try
+        db.query(conn, "SELECT jsonb_build_array(jsonb_build_object('\$ject_resource', jsonb_build_object('id', 1, 'type', 'jdb_connection')))")
+    catch _
+        rejected = rejected + 1
+    end
+    assert(rejected == 4, "range overflow, multi-statement SQL, remote plaintext, and forged native JSON tags are rejected")
+    db.close(conn)
+end
