@@ -1,0 +1,12 @@
+import "../src/lib" as db
+
+let conn = db.sqlite()
+db.execute(conn, "CREATE TABLE tasks (id INTEGER PRIMARY KEY, name TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)")
+db.execute(conn, "INSERT INTO tasks (name) VALUES (?1)", ["Try Ject's SQLite package"])
+db.execute(conn, "INSERT INTO tasks (name) VALUES (?1)", ["Build something useful"])
+db.execute(conn, "UPDATE tasks SET done = ?1 WHERE id = ?2", [true, 1])
+let pending = db.query(conn, "SELECT id, name FROM tasks WHERE done = ?1", [false])
+for row in pending["rows"] do
+    print row[1]
+end
+db.close(conn)
